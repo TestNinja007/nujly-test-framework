@@ -160,13 +160,17 @@ reading list is the only step needed to include it.
 
 ## Conventions that are easy to get wrong
 
-**The product is nujly, in lower case, and so is everything named after it.**
-It was renamed from Nudge on 11 November 2026, and on 17 November the rest
-followed: this repository (`TestNinja007/nujly-test-framework`), the
-application's (`TestNinja007/nujly`), their folders, the CI database (`nujly`,
-role `nujly_app`) and the observability identifiers. The name is written with
-a small n even at the start of a sentence. The application's `CLAUDE.md` lists
-what still says alarm-configurator, and why.
+**The product is nudgely, in lower case, but the names in the code are
+nujly.** It was renamed from Nudge to nujly on 11 November 2026, and on
+17 November the rest followed: this repository
+(`TestNinja007/nujly-test-framework`), the application's
+(`TestNinja007/nujly`), their folders, the CI database (`nujly`, role
+`nujly_app`) and the observability identifiers. On 2 December 2026 the
+product became nudgely, at nudgely.ca, and only what a person reads changed:
+here, the results site's title, the dashboard's title and the snapshot names.
+Every identifier keeps nujly. The name is written with a small n even at the
+start of a sentence. The application's `CLAUDE.md` gives the reasons, and
+lists what keeps an older name.
 
 `performance.yml` refers to these by name, so renaming one alone breaks it:
 

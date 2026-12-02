@@ -9,7 +9,7 @@ merged from the four matrix jobs so one page holds the lot.
 > The badge is one bit of information. The report is the evidence behind it,
 > which is the part worth reading.
 
-Automated tests for **[nujly](https://github.com/TestNinja007/nujly)**,
+Automated tests for **[nudgely](https://github.com/TestNinja007/nujly)**,
 kept in a repository of their own.
 
 The separation is deliberate. Tests here are written against the application's
