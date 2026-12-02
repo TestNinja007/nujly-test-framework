@@ -1,4 +1,4 @@
-# Revision guide — the testing work on nujly
+# Revision guide — the testing work on nudgely
 
 A guide for *learning* the testing work, not for operating it. Every decision
 is written as **what was done → why → what was rejected**, and points at the
@@ -40,7 +40,7 @@ the answer back — explaining is the test of understanding, recognising is not.
 
 ## 1. The shape of it
 
-**What was tested.** nujly, an alarm configurator: groups of alarms, recurrence
+**What was tested.** nudgely, an alarm configurator: groups of alarms, recurrence
 rules, spoken messages, notifications in the browser. It was built
 *deliberately as a system under test*, with **34 documented behavioural rules**
 (R-01 to R-34) and **8 architectural rules** (A-01 to A-08), so there is a
