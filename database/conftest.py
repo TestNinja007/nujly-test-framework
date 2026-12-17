@@ -24,7 +24,10 @@ from __future__ import annotations
 
 import io
 import os
+import re
+import tempfile
 import uuid
+from collections import Counter
 from dataclasses import dataclass
 from typing import Any, Iterator
 
@@ -318,7 +321,7 @@ def playwright_browser():
 
 
 @pytest.fixture
-def page(playwright_browser, api):
+def page(playwright_browser, api, request):
     """
     A browser page already signed in as this test's throwaway account.
 
@@ -327,6 +330,9 @@ def page(playwright_browser, api):
     the Playwright suite's job and it has a spec for it; doing it again here
     would mean every one of these tests also fails whenever that form breaks,
     which would tell us nothing new about the database.
+
+    The page is watched while the test runs, so that a failure can say what
+    the browser saw; see `pytest_runtest_makereport` below.
     """
     context = playwright_browser.new_context(base_url=BASE_URL)
     context.add_cookies(
@@ -340,6 +346,132 @@ def page(playwright_browser, api):
             for cookie in api.session.cookies
         ]
     )
+    context.add_init_script(DESCRIBE_THE_BROWSER)
     browser_page = context.new_page()
+    request.node.stash[WATCHED] = _watch(browser_page)
     yield browser_page
     context.close()
+
+
+# What a failed interface test leaves behind.
+#
+# A test that waits for an element and never sees it fails with "Timeout
+# 15000ms exceeded", and in CI nothing else of what the browser saw survives
+# the run. That was all the five tests in test_ui_actions.py said when they
+# began failing in CI on 14 December 2026: nothing told a page that never
+# started from one that had gone somewhere else. So the page is watched while
+# the test runs, and a failure's report carries what it saw.
+
+WATCHED = pytest.StashKey["dict[str, Any]"]()
+
+# Logged by the browser before the application's own scripts run, so a report
+# says which language and time zone the browser had even when the application
+# never started. Nothing here sets them, so they are the machine's.
+DESCRIBE_THE_BROWSER = """
+(() => {
+  const about = { language: navigator.language, languages: navigator.languages };
+  try {
+    about.intl = Intl.DateTimeFormat().resolvedOptions();
+    about.hourCycle = new Intl.DateTimeFormat(undefined, { hour: 'numeric' })
+      .resolvedOptions().hourCycle;
+  } catch (error) {
+    about.intl = String(error);
+  }
+  console.debug('[browser] ' + JSON.stringify(about));
+})();
+"""
+
+
+def _watch(browser_page) -> "dict[str, Any]":
+    """Collect what the page reports while the test runs."""
+    seen: "dict[str, Any]" = {"errors": [], "console": [], "failed": [], "pending": Counter()}
+
+    def console(message) -> None:
+        if message.type in ("error", "warning") or message.text.startswith("[browser] "):
+            seen["console"].append(f"{message.type}: {message.text}")
+
+    def started(request) -> None:
+        seen["pending"][f"{request.method} {request.url}"] += 1
+
+    def finished(request) -> None:
+        seen["pending"][f"{request.method} {request.url}"] -= 1
+
+    def failed(request) -> None:
+        finished(request)
+        seen["failed"].append(f"{request.method} {request.url}: {request.failure}")
+
+    def answered(response) -> None:
+        if response.status >= 400:
+            seen["failed"].append(f"{response.request.method} {response.url}: {response.status}")
+
+    browser_page.on("console", console)
+    browser_page.on(
+        "pageerror", lambda error: seen["errors"].append(getattr(error, "stack", None) or str(error))
+    )
+    browser_page.on("request", started)
+    browser_page.on("requestfinished", finished)
+    browser_page.on("requestfailed", failed)
+    browser_page.on("response", answered)
+    return seen
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(item, call):
+    """Add what the page showed to the report of an interface test that failed."""
+    report = yield
+    seen = item.stash.get(WATCHED, None)
+    if seen is not None and report.when == "call" and report.failed:
+        report.sections.append(("What the page showed", _describe(item, seen)))
+    return report
+
+
+def _describe(item, seen: "dict[str, Any]") -> str:
+    """
+    The page's address, words, markup and screenshot, and what it reported.
+
+    Every read of the page has a time limit: a page that never answers is
+    itself the finding, and must not hang the run.
+    """
+    browser_page = item.funcargs["page"]
+    lines = ["Address: " + browser_page.url]
+    reads = (
+        ("Text", lambda: browser_page.locator("body").inner_text(timeout=5_000)),
+        ("Markup", lambda: browser_page.locator("body").inner_html(timeout=5_000)),
+    )
+    for label, read in reads:
+        try:
+            lines.append(f"{label}: " + (" ".join(read().split())[:1_500] or "(none)"))
+        except Exception as error:  # whatever stopped it, say so and carry on
+            lines.append(f"{label}: could not be read ({type(error).__name__})")
+    shot = os.path.join(_evidence_folder(item.config), re.sub(r"[^\w.-]+", "_", item.name) + ".png")
+    try:
+        browser_page.screenshot(path=shot, full_page=True, timeout=10_000)
+        lines.append("Screenshot: " + shot)
+    except Exception as error:
+        lines.append(f"Screenshot: could not be taken ({type(error).__name__})")
+    pending = [key for key, count in seen["pending"].items() if count > 0]
+    for heading, entries in (
+        ("Script errors", seen["errors"]),
+        ("Console", seen["console"]),
+        ("Failed requests", seen["failed"]),
+        ("Still waiting on", pending),
+    ):
+        lines.append(f"{heading}:" + ("" if entries else " none"))
+        lines.extend("  " + entry[:1_500].replace("\n", "\n    ") for entry in entries[-20:])
+    return "\n".join(lines)
+
+
+def _evidence_folder(config) -> str:
+    """
+    Beside the JUnit report when there is one, because CI keeps that folder as
+    the database-report artifact even when the job fails; otherwise in the
+    system's temporary folder.
+    """
+    junit = getattr(config.option, "xmlpath", None)
+    if junit:
+        base = os.path.dirname(os.path.abspath(junit))
+    else:
+        base = os.path.join(tempfile.gettempdir(), "nujly-database-layer")
+    folder = os.path.join(base, "ui-failures")
+    os.makedirs(folder, exist_ok=True)
+    return folder
