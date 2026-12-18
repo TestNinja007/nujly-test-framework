@@ -20,6 +20,11 @@ tests, presented as the results.
 Every input is optional. A missing one is reported as unavailable on the page
 rather than left out or guessed at - a results page that quietly omits a stack
 is the problem this page exists to solve.
+
+The page also carries what a shared link to it shows: a title, a description
+and a picture, report-site/preview.png, copied beside it. Links to the site are
+shared, on LinkedIn among other places, and without these a preview had only
+an address to show.
 """
 
 import argparse
@@ -28,7 +33,22 @@ import html
 import io
 import json
 import os
+import shutil
 import xml.etree.ElementTree as ET
+
+# What a link preview says, and the picture it shows. preview.html beside the
+# picture is its source.
+DESCRIPTION = (
+    "The latest results of nudgely's automated tests: Playwright across the API and the "
+    "interface in Chromium, Firefox and WebKit, and pytest against the database, "
+    "published from GitHub Actions."
+)
+PREVIEW = os.path.join(os.path.dirname(os.path.abspath(__file__)), "report-site", "preview.png")
+PREVIEW_ALT = (
+    "nudgely: Test results. Playwright across the API and the interface, and pytest against "
+    "the database. Chromium, Firefox, WebKit, PostgreSQL."
+)
+REPOSITORY = "TestNinja007/nujly-test-framework"
 
 STACKS = [
     ("Playwright", "playwright/index.html", "UI across Chromium, Firefox and WebKit, and the API behind it"),
@@ -218,6 +238,17 @@ PAGE = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>nudgely — test results</title>
+<meta name="description" content="{description}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="nudgely">
+<meta property="og:title" content="nudgely — test results">
+<meta property="og:description" content="{description}">
+<meta property="og:url" content="{address}">
+<meta property="og:image" content="{address}preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{preview_alt}">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   :root {{
     --bg: #ffffff; --fg: #18181b; --muted: #71717a; --border: #e4e4e7;
@@ -287,6 +318,19 @@ PAGE = """<!doctype html>
 """
 
 
+def site_address():
+    """
+    The site's own address, whole, because a link preview will not resolve a
+    relative picture.
+
+    On GitHub Actions it is read from the repository, so a rename cannot leave
+    the page pointing at the old address, which GitHub does not forward for a
+    Pages site. Elsewhere it is this repository's.
+    """
+    owner, _, name = os.environ.get("GITHUB_REPOSITORY", REPOSITORY).partition("/")
+    return "https://{}.github.io/{}/".format(owner.lower(), name)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--playwright-json")
@@ -304,15 +348,28 @@ def main():
 
     moment, label = when_tests_ran(args.playwright_json, args.database_xml)
 
-    os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
+    folder = os.path.dirname(os.path.abspath(args.out))
+    os.makedirs(folder, exist_ok=True)
+    shutil.copyfile(PREVIEW, os.path.join(folder, "preview.png"))
+    address = site_address()
     with io.open(args.out, "w", encoding="utf-8", newline="\n") as handle:
-        handle.write(PAGE.format(total=total, cards=cards, when=when_line(moment, label), script=LOCAL_TIME))
+        handle.write(
+            PAGE.format(
+                total=total,
+                cards=cards,
+                when=when_line(moment, label),
+                script=LOCAL_TIME,
+                address=html.escape(address),
+                description=html.escape(DESCRIPTION),
+                preview_alt=html.escape(PREVIEW_ALT),
+            )
+        )
 
     for (name, _href, _blurb), counts in zip(STACKS, found):
         state, note = verdict(counts)
         print("  {:<12} {:<12} {}".format(name, state, note))
     print("  {} {:%Y-%m-%d %H:%M} UTC".format(label.lower(), moment))
-    print("wrote {} ({} tests in all)".format(args.out, total))
+    print("wrote {} ({} tests in all), previewed by {}preview.png".format(args.out, total, address))
 
 
 if __name__ == "__main__":
