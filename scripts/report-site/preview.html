@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>nudgely — test results: the link preview</title>
+<!--
+  The picture a link to the results site shows where it is shared, as on
+  LinkedIn (its og:image). build-report-site.py copies preview.png beside the
+  front page; this page is that picture's source, in the application's
+  colours, logo and typefaces.
+
+  To redraw it, render this page at 1200 by 630 and save it over preview.png:
+  with Playwright's Chromium, for instance, launched with
+  --allow-file-access-from-files so the typefaces load from the application's
+  checkout beside this one. Without them it falls back to system fonts.
+-->
+<style>
+  @font-face {
+    font-family: 'Bricolage Grotesque';
+    font-weight: 200 800;
+    src: url('../../../nujly/node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2') format('woff2'),
+      url('../../../alarm-configurator/node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2') format('woff2');
+  }
+  @font-face {
+    font-family: 'Figtree';
+    font-weight: 300 900;
+    src: url('../../../nujly/node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2') format('woff2'),
+      url('../../../alarm-configurator/node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2') format('woff2');
+  }
+  html, body { margin: 0; }
+  body {
+    position: relative; width: 1200px; height: 630px; overflow: hidden;
+    background: radial-gradient(circle at 86% 30%, #ebe9fa 0, #f6f4fb 58%);
+    color: #1b1a2e;
+    font-family: 'Figtree', system-ui, sans-serif;
+  }
+  .mark {
+    position: absolute; right: 40px; bottom: -60px; width: 440px; height: 440px;
+    color: #4338ca; opacity: .09;
+  }
+  .content { position: absolute; top: 84px; left: 88px; right: 88px; }
+  .brand {
+    display: flex; align-items: center; gap: 14px; color: #4338ca;
+    font: 700 46px/1 'Bricolage Grotesque', system-ui, sans-serif; letter-spacing: -0.02em;
+  }
+  .brand svg { width: 54px; height: 54px; }
+  h1 {
+    margin: 64px 0 0;
+    font: 750 124px/0.95 'Bricolage Grotesque', system-ui, sans-serif; letter-spacing: -0.035em;
+  }
+  p { margin: 30px 0 0; max-width: 780px; color: #45435c; font-size: 38px; line-height: 1.3; }
+  .where { display: flex; gap: 14px; margin-top: 44px; }
+  .where span {
+    padding: 10px 24px; border: 2px solid #d5d0e8; border-radius: 999px; background: #ffffff;
+    font-size: 28px; font-weight: 600;
+  }
+</style>
+</head>
+<body>
+  <svg class="mark" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+    <path d="M18 34V22a9 9 0 0 1 18 0v12l3 4H15l3-4Z" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M23 40a4 4 0 0 0 8 0" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+    <path d="M11 20a9 9 0 0 1 2.6-5.6" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity="0.55"/>
+    <path d="M6 17a15 15 0 0 1 4.2-9.2" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity="0.3"/>
+  </svg>
+  <div class="content">
+    <div class="brand">
+      <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+        <path d="M18 34V22a9 9 0 0 1 18 0v12l3 4H15l3-4Z" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M23 40a4 4 0 0 0 8 0" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+        <path d="M11 20a9 9 0 0 1 2.6-5.6" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity="0.55"/>
+        <path d="M6 17a15 15 0 0 1 4.2-9.2" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity="0.3"/>
+      </svg>
+      nudgely
+    </div>
+    <h1>Test results</h1>
+    <p>Playwright across the API and the interface, and pytest against the database.</p>
+    <div class="where"><span>Chromium</span><span>Firefox</span><span>WebKit</span><span>PostgreSQL</span></div>
+  </div>
+</body>
+</html>
