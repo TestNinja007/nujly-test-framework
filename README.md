@@ -1,4 +1,4 @@
-# nujly-test-framework
+# nudgely-test-framework
 
 [![Suite](https://github.com/TestNinja007/nujly-test-framework/actions/workflows/ci.yml/badge.svg)](https://github.com/TestNinja007/nujly-test-framework/actions/workflows/ci.yml)
 
