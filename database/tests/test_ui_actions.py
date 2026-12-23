@@ -220,4 +220,17 @@ class TestAnAlarmCreatedThroughTheWizard:
 
         # And the draft it was built from is cleared, so reopening the wizard
         # does not offer a half-finished copy of an alarm that now exists.
-        assert draft_row(db, api.user_id) is None, "the draft should be consumed on submit"
+        #
+        # Waited for, as the row was. The wizard deletes the draft once the
+        # server has answered the create, in a request of its own, so the row
+        # can be stored while that delete is still on its way. Checked at
+        # once, this failed whenever the row was found inside that gap. A
+        # draft still there after the wait is the app's.
+        draft = draft_row(db, api.user_id)
+        for _ in range(20):
+            if draft is None:
+                break
+            page.wait_for_timeout(250)
+            draft = draft_row(db, api.user_id)
+
+        assert draft is None, "the draft should be consumed on submit: " + str(draft)
