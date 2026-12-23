@@ -5,6 +5,13 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      app_ref:
+        description: >-
+          The application's branch, tag or commit to test. The results site
+          publishes only runs against main.
+        type: string
+        default: main
   schedule:
     # Nightly, so the suite runs against a fresh checkout of the application
     # even on days nothing here changed.
@@ -60,7 +67,17 @@ jobs:
         with:
           repository: TestNinja007/nujly
           path: app
-          ref: main
+          # main, unless a run started by hand names another branch, tag or
+          # commit: to test a pull request before it is merged.
+          ref: ${{ inputs.app_ref || 'main' }}
+
+      # Passed through the environment, never written into the script: an
+      # input is text anyone who may start a run can choose.
+      - name: Say which version of the application is under test
+        env:
+          APP_REF: ${{ inputs.app_ref || 'main' }}
+        run: |
+          echo "Application under test: TestNinja007/nujly at \`$APP_REF\`, commit $(git -C app rev-parse --short HEAD)." >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/setup-node@v7
         with:
@@ -210,7 +227,9 @@ jobs:
         with:
           repository: TestNinja007/nujly
           path: app
-          ref: main
+          # main, unless a run started by hand names another branch, tag or
+          # commit: to test a pull request before it is merged.
+          ref: ${{ inputs.app_ref || 'main' }}
 
       - uses: actions/setup-node@v7
         with:
@@ -469,13 +488,14 @@ jobs:
             --out site/index.html
 
       - name: Package it for Pages
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && (inputs.app_ref || 'main') == 'main'
         uses: actions/upload-pages-artifact@v5
         with:
           path: site/
 
   # Only main publishes: a branch's results are not the published ones, and a
-  # pull request from a fork could not deploy Pages anyway.
+  # pull request from a fork could not deploy Pages anyway. Nor does a run
+  # against any version of the application but its main.
   #
   # It is a job of its own because GitHub checks the github-pages environment
   # when a job starts, before any step's `if`. While the environment sat on
@@ -487,7 +507,9 @@ jobs:
   # people most need to read.
   publish:
     name: publish
-    if: always() && github.ref == 'refs/heads/main' && needs.report.result == 'success'
+    if: >-
+      always() && github.ref == 'refs/heads/main' && (inputs.app_ref || 'main') == 'main' &&
+      needs.report.result == 'success'
     needs: report
     runs-on: ubuntu-latest
     timeout-minutes: 10
