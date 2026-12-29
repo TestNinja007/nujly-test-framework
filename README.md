@@ -20,8 +20,9 @@ test passes.
 
 Two things here are worth reading before the code: the
 [defect register](docs/defects/), which records every defect found and what now
-stops each one coming back, and the [load testing](#load-testing), which found
-a bottleneck that every percentile threshold in the run reported as healthy.
+stops each one coming back, and the [load testing](#load-testing), which
+surfaced 50-second maximum response times that every percentile threshold in the
+run reported as healthy.
 
 ## Running it
 
